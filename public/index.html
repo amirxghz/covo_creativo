@@ -317,7 +317,7 @@ function G(name,mat,dw,dh,p,fs,extra){
 const FOLD=["Portfolio","Internships","Education"];
 const DOTS='<button class="dots" type="button" aria-label="Chiudi finestra"><i></i><i></i><i></i></button>';
 const LINKS={Portfolio:"https://shittify-home.my.canva.site/amirportfolio",Internships:"https://canva.link/mdr8v5q85bu5247"};
-const EMBED=false; // metti true quando la pagina sta sul tuo hosting: i siti Canva compaiono dentro lo schermo
+const EMBED=true; // metti true quando la pagina sta sul tuo hosting: i siti Canva compaiono dentro lo schermo
 const fr=n=>EMBED?`<iframe class="fr" src="${LINKS[n]}" title="${n}" loading="lazy"></iframe>`:"";
 const WINS={
  Portfolio:()=>`<div class="win pf">${DOTS}<div class="top"><b>Amir’s Portfolio</b><span>Not Found</span><span>Bridge</span><span>Octy</span><span>Final Ultimate Notes</span><span>Join Me</span><span>Jesi Racing Team</span><span>Ready to Read</span><span>FENLES</span><span>PergoJesi - Banco di Scena</span></div><div class="card"><a>Home</a><a>About</a><a>Portfolio</a><a>Contact</a><h1>Port<i>folio</i></h1><p>Junior Developer &amp; Brand Designer</p><a class="cta" href="${LINKS.Portfolio}" target="_blank" rel="noopener">visita il portfolio ↗</a></div>${fr("Portfolio")}</div>`,
