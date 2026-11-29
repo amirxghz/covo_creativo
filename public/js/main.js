@@ -628,9 +628,35 @@ const dataLoaded = Promise.all(
   ),
 );
 
-// HTML della copertina di un elemento (con ripiego sulla stella se l'immagine non carica)
-const coverImgHtml = (item, extraStyle, onError) =>
-  `<img src="/img/${encodeURIComponent(item.c)}" alt="" style="${extraStyle}" onerror="${onError}">`;
+// Cartelle delle copertine, una per sezione. Nel database basta il NOME del file (es. "dune.jpg").
+const COVER_DIRS = {
+  libreria: "img_libri",
+  giradischi: "img_album",
+  disegni: "img_disegni",
+};
+// true = nelle liste si usano le miniature <cartella>/thumbs/<stesso nome> (le crea
+// tools/ottimizza-immagini.py). Se una miniatura manca si usa l'immagine intera.
+const USE_THUMBS = false;
+const coverUrl = (pinId, file, thumb = false) => {
+  if (/^(https?:)?\/\//.test(file) || file.startsWith("/")) return file; // indirizzo completo
+  const path = file.split("/").map(encodeURIComponent).join("/");
+  return `${COVER_DIRS[pinId]}/${thumb && USE_THUMBS ? "thumbs/" : ""}${path}`;
+};
+// Scarica in anticipo una copertina (così le frecce avanti/indietro sono istantanee)
+const prefetchCover = (pinId, file) => {
+  const img = new Image();
+  img.decoding = "async";
+  img.src = coverUrl(pinId, file);
+};
+// HTML della copertina di un elemento (onError = cosa fare se l'immagine non carica)
+const coverImgHtml = (pinId, item, extraStyle, onError, thumb = false) => {
+  const full = coverUrl(pinId, item.c).replace(/'/g, "%27");
+  const retry =
+    thumb && USE_THUMBS
+      ? `if(!this.dataset.f){this.dataset.f=1;this.src='${full}';return}`
+      : "";
+  return `<img src="${coverUrl(pinId, item.c, thumb)}" alt="" ${thumb ? 'loading="lazy" ' : ""}decoding="async" style="${extraStyle}" onerror="${retry}${onError}">`;
+};
 
 function renderListScene(pin) {
   const config = LISTS[pin.id];
@@ -666,9 +692,16 @@ function renderListScene(pin) {
     const visible = visibleItems();
     const position = visible.findIndex(([, i]) => i === index);
     const item = config.items[index];
+    // scarica in anticipo le copertine di quello dopo e di quello prima
+    if (visible.length > 1)
+      [1, -1].forEach((step) => {
+        const near = visible[(Math.max(position, 0) + step + visible.length) % visible.length][0];
+        if (near.c) prefetchCover(pin.id, near.c);
+      });
     qs("#dt").textContent = item.t;
     sceneContent.querySelector(".cover").innerHTML = item.c
       ? coverImgHtml(
+          pin.id,
           item,
           "width:100%;height:100%;object-fit:cover;animation:none",
           "this.outerHTML=starImg()",
@@ -705,7 +738,7 @@ function renderListScene(pin) {
       visible
         .map(
           ([item, index]) =>
-            `<button class="item" type="button" data-k="${index}"><span class="th">${item.c ? coverImgHtml(item, "width:100%;height:100%;object-fit:cover;border-radius:11px", "this.remove()") : ""}</span><span class="tx"><b>${item.t}</b>${item.m ? `<small><span>${item.m[0]}</span><span>${item.m[1]}</span></small>` : ""}<em>${item.d}</em></span></button>`,
+            `<button class="item" type="button" data-k="${index}"><span class="th">${item.c ? coverImgHtml(pin.id, item, "width:100%;height:100%;object-fit:cover;border-radius:11px", "this.remove()", true) : ""}</span><span class="tx"><b>${item.t}</b>${item.m ? `<small><span>${item.m[0]}</span><span>${item.m[1]}</span></small>` : ""}<em>${item.d}</em></span></button>`,
         )
         .join("") || '<p style="margin:10px">Nessun risultato</p>';
     if (visible.length) {
@@ -844,7 +877,7 @@ const WINDOW_DOTS =
   '<button class="dots" type="button" aria-label="Chiudi finestra"><i></i><i></i><i></i></button>';
 const LINKS = {
   Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
-  Internships: "https://canva.link/1wtgkkn6bv4nam2",
+  Internships: "https://canva.link/mdr8v5q85bu5247",
 };
 // true = i siti Canva compaiono dentro lo schermo (serve che la pagina sia su un tuo hosting)
 const EMBED_CANVA = true;
@@ -854,7 +887,7 @@ const EMBED_CANVA = true;
 const EMBED_LINKS = {
   Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
   Internships:
-    "https://canva.link/1wtgkkn6bv4nam2",
+    "https://www.canva.com/design/DAHX6EjHoI8/APK0SVL2XBgIMM720MicCQ/view?embed",
 };
 const canvaFrame = (name) =>
   EMBED_CANVA

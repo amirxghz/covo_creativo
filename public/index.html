@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="it">
   <head>
@@ -6,108 +7,260 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>amirxghz portfolio</title>
+
+    <!-- SEO -->
+    <title>Amir Ghouzlani | Junior Developer & Graphic Designer</title>
+
+    <meta
+      name="description"
+      content="Amir Ghouzlani, Junior Developer e Graphic Designer. Portfolio personale dedicato a sviluppo software, UI/UX design, branding e identità visive."
+    />
+
+    <meta name="author" content="Amir Ghouzlani" />
+    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0a35ff" />
-    <link rel="icon" href="assets/icons/star.png" />
+
+    <!-- Favicon -->
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="assets/icons/favicon.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="assets/icons/favicon-16.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="assets/icons/apple-touch-icon.png"
+    />
+
+    <!-- Open Graph: anteprima social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:site_name" content="Amir Ghouzlani Portfolio" />
+    <meta
+      property="og:title"
+      content="Amir Ghouzlani | Junior Developer & Graphic Designer"
+    />
+    <meta
+      property="og:description"
+      content="Scopri il portfolio di Amir Ghouzlani: sviluppo software, UI/UX design, branding e creatività digitale."
+    />
+    <meta
+      property="og:image"
+      content="https://amir-ghouzlani.it/assets/images/preview.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="Portfolio personale di Amir Ghouzlani"
+    />
+
+    <!-- Performance -->
     <link rel="preload" as="image" href="assets/icons/star.png" />
+
+    <!-- CSS -->
     <link rel="stylesheet" href="css/style.css" />
   </head>
+
   <body>
     <div id="stage">
       <div id="world">
-        <!-- La foto della camera parte a scaricarsi subito (il browser la trova mentre legge l'HTML).
-             AVIF se supportato (circa -40%), webp altrimenti; versione piccola sui telefoni. -->
+        <!-- Immagine principale -->
         <picture>
-          <source media="(max-aspect-ratio: 21/20), (max-width: 599px)" type="image/avif" srcset="assets/photos/covo-s.avif" />
-          <source media="(max-aspect-ratio: 21/20), (max-width: 599px)" srcset="assets/photos/covo-s.webp" />
-          <source type="image/avif" srcset="assets/photos/covo.avif" />
-          <img id="photo" src="assets/photos/covo.webp" alt="La mia camera" width="1920" height="1080" fetchpriority="high" decoding="async" />
+          <source
+            media="(max-aspect-ratio: 21/20), (max-width: 599px)"
+            type="image/avif"
+            srcset="assets/photos/covo-s.avif"
+          />
+          <source
+            media="(max-aspect-ratio: 21/20), (max-width: 599px)"
+            srcset="assets/photos/covo-s.webp"
+          />
+          <source
+            type="image/avif"
+            srcset="assets/photos/covo.avif"
+          />
+          <img
+            id="photo"
+            src="assets/photos/covo.webp"
+            alt="La mia camera"
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+            decoding="async"
+          />
         </picture>
       </div>
     </div>
+
     <nav id="nav" aria-label="Sezioni"></nav>
-    <div id="me" role="dialog" aria-modal="true" aria-label="Chi sono">
+
+    <!-- Chi sono -->
+    <div
+      id="me"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chi sono"
+    >
       <div class="cd">
-        <button class="x" type="button" aria-label="Chiudi">✕</button>
-        <h2><img id="mes" alt="" />amir ghouzlani</h2>
+        <button class="x" type="button" aria-label="Chiudi">
+          ✕
+        </button>
+
+        <h2>
+          <img id="mes" alt="" />
+          amir ghouzlani
+        </h2>
+
         <div class="tags">
-          <b>Junior Developer</b><span>&amp;</span><b>Graphic Designer</b>
+          <b>Junior Developer</b>
+          <span>&amp;</span>
+          <b>Graphic Designer</b>
         </div>
+
         <p>
           Studente di informatica con la passione per il design e il coding.
           Creo identità visive complete e coerenti, sviluppo soluzioni software
           e mi guida la determinazione di raggiungere i miei obiettivi.
         </p>
+
         <h3>Esperienze</h3>
+
         <ul class="ex">
           <li>
-            <b>2024 · UX/UI &amp; Brand Designer</b
-            ><small>Marche Regional Hackathon</small>
+            <b>2024 · UX/UI &amp; Brand Designer</b>
+            <small>Marche Regional Hackathon</small>
           </li>
           <li>
-            <b>2025 · UX/UI &amp; Brand Designer</b
-            ><small>Marche Regional Hackathon</small>
+            <b>2025 · UX/UI &amp; Brand Designer</b>
+            <small>Marche Regional Hackathon</small>
           </li>
           <li>
-            <b>2025-26 · SSM &amp; Brand Designer</b
-            ><small>STEM Racing team, JRT</small>
+            <b>2025-26 · SSM &amp; Brand Designer</b>
+            <small>STEM Racing team, JRT</small>
           </li>
           <li>
-            <b>2026 · UX/UI Designer</b
-            ><small>FENLES, Erasmus a Barcellona</small>
+            <b>2026 · UX/UI Designer</b>
+            <small>FENLES, Erasmus a Barcellona</small>
           </li>
           <li>
-            <b>2026 · Social Media Manager</b
-            ><small>FSL al Teatro Pergolesi di Jesi</small>
+            <b>2026 · Social Media Manager</b>
+            <small>FSL al Teatro Pergolesi di Jesi</small>
           </li>
         </ul>
+
         <h3>Formazione</h3>
+
         <p>
-          <b>2021-2027 · Informatica</b><br />IIS Marconi Pieralisi, Jesi (AN)
+          <b>2021-2027 · Informatica</b><br />
+          IIS Marconi Pieralisi, Jesi (AN)
         </p>
+
         <h3>Hard skills</h3>
+
         <div class="ch2">
-          <em>Development</em><span>C#</span><span>C</span><span>Python</span
-          ><span>HTML</span><span>CSS</span><span>JavaScript</span
-          ><span>SQL</span>
+          <em>Development</em>
+          <span>C#</span>
+          <span>C</span>
+          <span>Python</span>
+          <span>HTML</span>
+          <span>CSS</span>
+          <span>JavaScript</span>
+          <span>SQL</span>
         </div>
+
         <div class="ch2">
-          <em>Design</em><span>Illustrator</span><span>Photoshop</span
-          ><span>Figma</span><span>Procreate</span><span>Canva</span>
+          <em>Design</em>
+          <span>Illustrator</span>
+          <span>Photoshop</span>
+          <span>Figma</span>
+          <span>Procreate</span>
+          <span>Canva</span>
         </div>
+
         <h3>Soft skills</h3>
+
         <div class="ch2 soft">
-          <span>Adattabilità</span><span>Attenzione ai dettagli</span
-          ><span>Teamwork</span><span>Problem solving</span
-          ><span>Creatività applicata</span>
+          <span>Adattabilità</span>
+          <span>Attenzione ai dettagli</span>
+          <span>Teamwork</span>
+          <span>Problem solving</span>
+          <span>Creatività applicata</span>
         </div>
+
         <h3>Contatti</h3>
+
         <div class="lk">
-          <a href="mailto:amirxghz@gmail.com">amirxghz@gmail.com</a
-          ><a
+          <a href="mailto:amirxghz@gmail.com">
+            amirxghz@gmail.com
+          </a>
+
+          <a
             href="https://www.instagram.com/amirxghz"
             target="_blank"
-            rel="noopener"
-            >@amirxghz</a
-          ><a href="https://shittify-home.my.canva.site/amirportfolio/view?" target="_blank" rel="noopener"> my portfolio ↗</a
+            rel="noopener noreferrer"
           >
+            @amirxghz
+          </a>
+
+          <a
+            href="https://shittify-home.my.canva.site/amirportfolio"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            my portfolio ↗
+          </a>
         </div>
       </div>
     </div>
-    <div id="scene"><div id="sc"></div></div>
-    <div id="loader" aria-hidden="true"><img src="assets/icons/star.png" alt="" /></div>
+
+    <!-- Scene -->
+    <div id="scene">
+      <div id="sc"></div>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader" aria-hidden="true">
+      <img src="assets/icons/star.png" alt="" />
+    </div>
+
     <div id="grad"></div>
+
+    <!-- Navigazione laterale -->
     <div class="edge l" id="eL">
-      <button class="eb" type="button" aria-label="Sposta a sinistra">‹</button>
+      <button
+        class="eb"
+        type="button"
+        aria-label="Sposta a sinistra"
+      >
+        ‹
+      </button>
     </div>
+
     <div class="edge r" id="eR">
-      <button class="eb" type="button" aria-label="Sposta a destra">›</button>
+      <button
+        class="eb"
+        type="button"
+        aria-label="Sposta a destra"
+      >
+        ›
+      </button>
     </div>
+
+    <!-- Brand -->
     <button id="brand" type="button" aria-label="Chi sono">
       <span>amir</span>
     </button>
+
     <div id="c2"></div>
     <div id="dot"></div>
+
+    <!-- JavaScript -->
     <script src="js/images.js"></script>
     <script src="js/main.js"></script>
   </body>
