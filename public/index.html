@@ -7,11 +7,23 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>amir's covo</title>
-    <link rel="stylesheet" href="style.css" />
+    <meta name="theme-color" content="#0a35ff" />
+    <link rel="icon" href="assets/icons/star.png" />
+    <link rel="preload" as="image" href="assets/icons/star.png" />
+    <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
     <div id="stage">
-      <div id="world"><img id="photo" alt="La mia camera" /></div>
+      <div id="world">
+        <!-- La foto della camera parte a scaricarsi subito (il browser la trova mentre legge l'HTML).
+             AVIF se supportato (circa -40%), webp altrimenti; versione piccola sui telefoni. -->
+        <picture>
+          <source media="(max-aspect-ratio: 21/20), (max-width: 599px)" type="image/avif" srcset="assets/photos/covo-s.avif" />
+          <source media="(max-aspect-ratio: 21/20), (max-width: 599px)" srcset="assets/photos/covo-s.webp" />
+          <source type="image/avif" srcset="assets/photos/covo.avif" />
+          <img id="photo" src="assets/photos/covo.webp" alt="La mia camera" width="1920" height="1080" fetchpriority="high" decoding="async" />
+        </picture>
+      </div>
     </div>
     <nav id="nav" aria-label="Sezioni"></nav>
     <div id="me" role="dialog" aria-modal="true" aria-label="Chi sono">
@@ -77,12 +89,13 @@
             target="_blank"
             rel="noopener"
             >@amirxghz</a
-          ><a href="https://shittify-home.my.canva.site/amirportfolio" target="_blank" rel="noopener"> my portfolio ↗</a
+          ><a href="https://shittify-home.my.canva.site/amirportfolio/view?EMBED_LINKS" target="_blank" rel="noopener"> my portfolio ↗</a
           >
         </div>
       </div>
     </div>
     <div id="scene"><div id="sc"></div></div>
+    <div id="loader" aria-hidden="true"><img src="assets/icons/star.png" alt="" /></div>
     <div id="grad"></div>
     <div class="edge l" id="eL">
       <button class="eb" type="button" aria-label="Sposta a sinistra">‹</button>
@@ -95,7 +108,7 @@
     </button>
     <div id="c2"></div>
     <div id="dot"></div>
-    <script src="images.js"></script>
-    <script src="script.js"></script>
+    <script src="js/images.js"></script>
+    <script src="js/main.js"></script>
   </body>
 </html>
