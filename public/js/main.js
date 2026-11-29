@@ -843,8 +843,8 @@ const FOLDERS = ["Portfolio", "Internships", "Education"];
 const WINDOW_DOTS =
   '<button class="dots" type="button" aria-label="Chiudi finestra"><i></i><i></i><i></i></button>';
 const LINKS = {
-  Portfolio: "https://shittify-home.my.canva.site/amirportfolio/view?EMBED_LINKS",
-  Internships: "https://canva.link/1wtgkkn6bv4nam2/view?EMBED_LINKS",
+  Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
+  Internships: "https://canva.link/1wtgkkn6bv4nam2",
 };
 // true = i siti Canva compaiono dentro lo schermo (serve che la pagina sia su un tuo hosting)
 const EMBED_CANVA = true;
@@ -854,7 +854,7 @@ const EMBED_CANVA = true;
 const EMBED_LINKS = {
   Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
   Internships:
-    "https://www.canva.com/design/DAHX6EjHoI8/APK0SVL2XBgIMM720MicCQ/view?embed",
+    "https://canva.link/1wtgkkn6bv4nam2",
 };
 const canvaFrame = (name) =>
   EMBED_CANVA
