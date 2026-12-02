@@ -47,6 +47,35 @@
       property="og:image:alt"
       content="Portfolio personale di Amir Ghouzlani"
     />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter / X, WhatsApp, Telegram… -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Amir Ghouzlani | Junior Developer &amp; Graphic Designer"
+    />
+    <meta
+      name="twitter:description"
+      content="Portfolio di Amir Ghouzlani: sviluppo software, UI/UX design, branding e creatività digitale."
+    />
+    <meta
+      name="twitter:image"
+      content="https://amir-ghouzlani.it/assets/images/preview.jpg"
+    />
+
+    <!-- Dati strutturati per Google -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Amir Ghouzlani",
+        "jobTitle": "Junior Developer & Graphic Designer",
+        "url": "https://amir-ghouzlani.it/",
+        "sameAs": ["https://www.instagram.com/amirxghz"]
+      }
+    </script>
 
     <!-- Favicon -->
     <link
@@ -75,6 +104,11 @@
   </head>
 
   <body>
+    <noscript>
+      <p style="padding:24px;font-family:sans-serif">
+        Per esplorare la camera di Amir Ghouzlani serve JavaScript.
+      </p>
+    </noscript>
     <div id="stage">
       <div id="world">
         <!-- Immagine principale -->
@@ -115,8 +149,8 @@
       aria-label="Chi sono"
     >
       <div class="cd">
-        <button class="x" type="button" aria-label="Chiudi">
-          ✕
+        <button class="x min" type="button" aria-label="Riduci">
+          <img src="assets/icons/minimize.png" alt="" />
         </button>
 
         <h2>

@@ -19,9 +19,9 @@
 const LAYOUT = {
   photoSize: [1920, 1080],
   monitorMatrix:
-    "matrix3d(0.836153,0.007995,0.000000,0.000025,-0.024436,0.808137,0.000000,-0.000041,0.000000,0.000000,1.000000,0.000000,198.874000,25.445000,0.000000,1.000000)",
+    "matrix3d(0.836047,0.006340,0.000000,0.000023,-0.025396,0.803033,0.000000,-0.000032,0.000000,0.000000,1.000000,0.000000,200.234428,29.912231,0.000000,1.000000)",
   ipadMatrix:
-    "matrix3d(0.667509,0.007321,0.000000,0.000014,-0.015861,0.648430,0.000000,-0.000019,0.000000,0.000000,1.000000,0.000000,149.046000,167.979000,0.000000,1.000000)",
+    "matrix3d(0.665041,0.008561,0.000000,0.000016,-0.016309,0.645829,0.000000,-0.000020,0.000000,0.000000,1.000000,0.000000,151.746930,168.916331,0.000000,1.000000)",
   // Punto "attivo" del cursore personalizzato
   cursorHotspotX: 8,
   cursorHotspotY: 0,
@@ -105,6 +105,38 @@ const photoReady = new Promise((resolve) => {
 });
 // A camera pronta parte il precaricamento delle altre immagini (vedi "Precaricamento")
 photoReady.then(() => setTimeout(warmUp, 300));
+
+/* ---------- Dispositivi lenti ----------
+   Se il dispositivo fatica (pochi fotogrammi al secondo) le animazioni decorative si spengono:
+   le stelle delle sezioni non ruotano più e la camera non si sfoca durante lo zoom.
+   Succede anche con "riduci animazioni" o "risparmio dati" attivi (vedi body.lite nel CSS). */
+const LOW_FPS = 40;
+const setLiteMode = () => document.body.classList.add("lite");
+function watchPerformance() {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (reducedMotion || saveData) return setLiteMode();
+  // Misura i fotogrammi al secondo per 1,5 secondi, in tre momenti diversi
+  const measureFps = () =>
+    new Promise((resolve) => {
+      if (document.hidden) return resolve(60);
+      let frames = 0;
+      const start = performance.now();
+      const tick = (now) => {
+        frames++;
+        if (now - start < 1500) requestAnimationFrame(tick);
+        else resolve((frames * 1000) / (now - start));
+      };
+      requestAnimationFrame(tick);
+    });
+  [3000, 10000, 25000].forEach((delay) =>
+    setTimeout(async () => {
+      if (!document.body.classList.contains("lite") && (await measureFps()) < LOW_FPS)
+        setLiteMode();
+    }, delay),
+  );
+}
+photoReady.then(watchPerformance);
 qs("#mes").src = IMG.star;
 
 // Stella usata come copertina di riserva (usata anche da un onerror inline: deve restare globale)
@@ -335,6 +367,7 @@ function switchScene(pin) {
   Promise.all([sleep(260), withTimeout(preloadScene(pin.id), SCENE_WAIT_MS)]).then(() => {
     document.body.classList.remove("wait");
     if (currentPin !== pin) return; // nel frattempo è cambiato qualcosa
+    stopPreview();
     sceneContent.innerHTML = "";
     refitScene = null;
     SCENES[pin.id](pin);
@@ -390,6 +423,7 @@ function openScene(pin) {
 
 // Chiude la scena e riporta la camera alla vista iniziale
 function closeScene() {
+  stopPreview();
   document.body.classList.remove("dr", "wait");
   scene.classList.remove("on");
   document.body.classList.remove("so");
@@ -512,7 +546,8 @@ const starsHtml = (rating) =>
    bgImage    = sfondo; bgImage2 (opzionale) = secondo sfondo che appare in dissolvenza
    hasPlayer  = mostra il lettore musicale (solo giradischi)
    filters    = etichette dei filtri (chip)
-   items      = elementi di esempio, sostituiti dai dati del server (vedi fetch sotto).
+   items      = elementi, riempiti dai dati del server (vedi fetch sotto)
+   status     = "loading" → "ok" oppure "error" (serve per i messaggi a lista vuota)
    Ogni elemento (stessi nomi dei campi dell'API, non rinominare):
      t = titolo, d = descrizione, g = categorie, c = nome file copertina,
      r = voto 0–5, m = [autore, data] */
@@ -521,33 +556,8 @@ const LISTS = {
     cssClass: "lib",
     bgImage: "libreria",
     filters: ["Libri", "Fumetti", "Posseduti fisici", "Da finire"],
-    items: [
-      {
-        t: "Titolo libro 1",
-        g: ["Libri", "Posseduti fisici"],
-        d: "Descrizione del libro: trama, impressioni, voto. Verrà letta dal database del gestionale.",
-      },
-      {
-        t: "Titolo fumetto 2",
-        g: ["Fumetti", "Da finire"],
-        d: "Descrizione del fumetto: a che volume sono arrivato e cosa ne penso.",
-      },
-      {
-        t: "Titolo libro 3",
-        g: ["Libri"],
-        d: "Un’altra scheda di esempio con copertina, autore e valutazione.",
-      },
-      {
-        t: "Titolo fumetto 4",
-        g: ["Fumetti", "Posseduti fisici"],
-        d: "Altro fumetto di esempio per provare lo scorrimento della lista.",
-      },
-      {
-        t: "Titolo libro 5",
-        g: ["Libri", "Da finire"],
-        d: "Ancora una scheda di esempio, utile per vedere la barra di ricerca ferma in alto.",
-      },
-    ],
+    items: [],
+    status: "loading",
   },
   giradischi: {
     cssClass: "gir",
@@ -555,64 +565,20 @@ const LISTS = {
     bgImage2: "giradischi2",
     hasPlayer: true,
     filters: ["Posseduti fisici", "Digitale"],
-    items: [
-      {
-        t: "Titolo album 1",
-        m: ["Autore", "Data"],
-        g: ["Posseduti fisici"],
-        d: "Descrizione dell’album: perché mi piace e quali tracce ascolto di più.",
-      },
-      {
-        t: "Titolo album 2",
-        m: ["Autore", "Data"],
-        g: ["Digitale"],
-        d: "Scheda di esempio per un album ascoltato solo in digitale.",
-      },
-      {
-        t: "Titolo album 3",
-        m: ["Autore", "Data"],
-        g: ["Posseduti fisici", "Digitale"],
-        d: "Un altro album di esempio, disponibile in entrambi i formati.",
-      },
-      {
-        t: "Titolo album 4",
-        m: ["Autore", "Data"],
-        g: ["Digitale"],
-        d: "Album di esempio per provare lo scorrimento della lista.",
-      },
-    ],
+    items: [],
+    status: "loading",
   },
   disegni: {
     cssClass: "dis",
     bgImage: "cassetto1",
     bgImage2: "cassetto2",
     filters: ["Cartaceo", "Digitale"],
-    items: [
-      {
-        t: "Data",
-        g: ["Cartaceo"],
-        d: "Descrizione del disegno: tecnica, materiali e storia dietro l’idea.",
-      },
-      {
-        t: "Data",
-        g: ["Digitale"],
-        d: "Illustrazione digitale di esempio, realizzata con Procreate.",
-      },
-      {
-        t: "Data",
-        g: ["Cartaceo", "Digitale"],
-        d: "Bozza su carta poi rifinita al computer.",
-      },
-      {
-        t: "Data",
-        g: ["Digitale"],
-        d: "Altro disegno di esempio per provare lo scorrimento.",
-      },
-    ],
+    items: [],
+    status: "loading",
   },
 };
 
-// Carica i dati veri dal server; se non rispondono restano gli esempi qui sopra
+// Carica i dati veri dal server
 const dataLoaded = Promise.all(
   [
     ["libreria", "/api/libri"],
@@ -620,13 +586,25 @@ const dataLoaded = Promise.all(
     ["disegni", "/api/disegni"],
   ].map(([id, url]) =>
     fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (Array.isArray(json)) LISTS[id].items = json;
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
       })
-      .catch(() => {}),
+      .then((json) => {
+        if (!Array.isArray(json)) throw new Error("risposta non valida");
+        LISTS[id].items = json;
+        LISTS[id].status = "ok";
+      })
+      .catch(() => {
+        LISTS[id].status = "error";
+      }),
   ),
 );
+const EMPTY_TEXT = {
+  loading: "Caricamento…",
+  error: "Non riesco a caricare i dati: riprova tra poco.",
+  ok: "Qui non c'è ancora niente.",
+};
 
 // Cartelle delle copertine, una per sezione. Nel database basta il NOME del file (es. "dune.jpg").
 const COVER_DIRS = {
@@ -638,9 +616,12 @@ const COVER_DIRS = {
 // tools/ottimizza-immagini.py). Se una miniatura manca si usa l'immagine intera.
 const USE_THUMBS = false;
 const coverUrl = (pinId, file, thumb = false) => {
-  if (/^(https?:)?\/\//.test(file) || file.startsWith("/")) return file; // indirizzo completo
-  const path = file.split("/").map(encodeURIComponent).join("/");
-  return `${COVER_DIRS[pinId]}/${thumb && USE_THUMBS ? "thumbs/" : ""}${path}`;
+  const raw = String(file).trim();
+  if (/^https?:\/\//i.test(raw)) return raw; // indirizzo completo
+  // Nel database può esserci anche un percorso (es. "/img/dune.jpg" o "C:\foto\dune.jpg"):
+  // conta solo il nome del file, che viene cercato nella cartella della sezione.
+  const name = encodeURIComponent(raw.split(/[\\/]/).pop());
+  return `${COVER_DIRS[pinId]}/${thumb && USE_THUMBS ? "thumbs/" : ""}${name}`;
 };
 // Scarica in anticipo una copertina (così le frecce avanti/indietro sono istantanee)
 const prefetchCover = (pinId, file) => {
@@ -658,10 +639,35 @@ const coverImgHtml = (pinId, item, extraStyle, onError, thumb = false) => {
   return `<img src="${coverUrl(pinId, item.c, thumb)}" alt="" ${thumb ? 'loading="lazy" ' : ""}decoding="async" style="${extraStyle}" onerror="${retry}${onError}">`;
 };
 
+/* Anteprima audio dell'album selezionato: 30 secondi cercati da api/anteprima.js (Apple Music) */
+let activeAudio = null; // l'audio in riproduzione, così si può fermare quando si cambia sezione
+const previewCache = new Map();
+const stopPreview = () => {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.removeAttribute("src");
+    activeAudio.load();
+    activeAudio = null;
+  }
+};
+const fetchPreview = (item) => {
+  const artist = item.m && item.m[0] ? item.m[0] : "";
+  const key = artist + "|" + item.t;
+  if (!previewCache.has(key))
+    previewCache.set(
+      key,
+      fetch(`/api/anteprima?artista=${encodeURIComponent(artist)}&album=${encodeURIComponent(item.t)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    );
+  return previewCache.get(key);
+};
+
 function renderListScene(pin) {
+  stopPreview();
   const config = LISTS[pin.id];
   sceneContent.innerHTML = `<div class="bd" id="bd"><img src="${IMG[config.bgImage]}" alt=""><img class="b" src="${IMG[config.bgImage2 || config.bgImage]}" alt=""></div><div class="veil" id="vl"></div>
-  <div class="fit fade ${config.cssClass}"><div class="ttl">${pin.title}</div><aside class="list"><div class="lh"><label class="search"><span>☰</span><input id="q" placeholder="Cerca..." aria-label="Cerca"><button id="sx" type="button" aria-label="Cerca"><img src="${IMG.search}" alt=""></button></label><div class="chips">${config.filters.map((f) => `<button class="chip" type="button">${f}</button>`).join("")}</div></div><div id="items"></div></aside><div class="cw"><button class="arw" id="pv2" type="button" aria-label="Precedente">‹</button><div class="cover">${starImg()}</div><button class="arw" id="nx2" type="button" aria-label="Successivo">›</button></div>${config.hasPlayer ? `<div class="player"><button id="pl" type="button" aria-label="Riproduci"><img src="${IMG.play}" alt=""></button><input type="range" value="40" aria-label="Avanzamento"><button id="vb" class="vb" type="button" aria-label="Volume"><img src="${IMG.vol}" alt=""></button></div>` : ""}<article class="dt"><div class="cnt" id="cnt"></div><h2><span id="dt"></span><span class="rt" id="rt" role="img"></span></h2><p id="dd"></p></article></div>`;
+  <div class="fit fade ${config.cssClass}"><div class="ttl">${pin.title}</div><aside class="list"><div class="lh"><label class="search"><span>☰</span><input id="q" placeholder="Cerca..." aria-label="Cerca"><button id="sx" type="button" aria-label="Cerca"><img src="${IMG.search}" alt=""></button></label><div class="chips">${config.filters.map((f) => `<button class="chip" type="button">${f}</button>`).join("")}</div></div><div id="items"></div></aside><div class="cw"><button class="arw" id="pv2" type="button" aria-label="Precedente">‹</button><div class="cover"><div class="cface">${starImg()}</div></div><button class="arw" id="nx2" type="button" aria-label="Successivo">›</button></div>${config.hasPlayer ? `<div class="player"><button id="pl" type="button" aria-label="Riproduci anteprima" disabled><img src="${IMG.play}" alt=""></button><input id="pg" type="range" min="0" max="100" step="0.1" value="0" aria-label="Avanzamento" disabled><button id="vb" class="vb" type="button" aria-label="Disattiva audio"><img src="${IMG.vol}" alt=""></button></div><div class="pcap" id="pcap"></div>` : ""}<article class="dt"><div class="cnt" id="cnt"></div><h2><span id="dt"></span><span class="rt" id="rt" role="img"></span></h2><p id="dd"></p></article></div>`;
   setupSceneFit();
 
   const background = qs("#bd");
@@ -699,7 +705,7 @@ function renderListScene(pin) {
         if (near.c) prefetchCover(pin.id, near.c);
       });
     qs("#dt").textContent = item.t;
-    sceneContent.querySelector(".cover").innerHTML = item.c
+    sceneContent.querySelector(".cface").innerHTML = item.c
       ? coverImgHtml(
           pin.id,
           item,
@@ -719,6 +725,7 @@ function renderListScene(pin) {
     [...listBox.children].forEach((el) =>
       el.classList.toggle("sel", +el.dataset.k === index),
     );
+    if (playButton) loadPreview(item); // giradischi: cerca l'anteprima dell'album
   };
 
   // Su mobile, mentre si cerca la lista dei risultati prende il posto del dettaglio
@@ -727,6 +734,10 @@ function renderListScene(pin) {
       "lm",
       isMobile() && searchInput.value.trim() !== "" && !pickedOnMobile,
     );
+
+  // Messaggio quando non c'è nulla da mostrare
+  const emptyMessage = () =>
+    config.items.length ? "Nessun risultato" : EMPTY_TEXT[config.status];
 
   // Ridisegna la lista in base a ricerca e filtri
   const drawList = () => {
@@ -740,13 +751,13 @@ function renderListScene(pin) {
           ([item, index]) =>
             `<button class="item" type="button" data-k="${index}"><span class="th">${item.c ? coverImgHtml(pin.id, item, "width:100%;height:100%;object-fit:cover;border-radius:11px", "this.remove()", true) : ""}</span><span class="tx"><b>${item.t}</b>${item.m ? `<small><span>${item.m[0]}</span><span>${item.m[1]}</span></small>` : ""}<em>${item.d}</em></span></button>`,
         )
-        .join("") || '<p style="margin:10px">Nessun risultato</p>';
+        .join("") || `<p class="empty">${emptyMessage()}</p>`;
     if (visible.length) {
       if (!visible.some(([, index]) => index === selected))
         selected = visible[0][1];
       select(selected);
     } else {
-      qs("#dt").textContent = "Nessun risultato";
+      qs("#dt").textContent = emptyMessage();
       qs("#dd").textContent = "";
       qs("#rt").innerHTML = "";
       qs("#cnt").textContent = "";
@@ -815,24 +826,65 @@ function renderListScene(pin) {
       }),
   );
 
-  // Lettore musicale (solo grafico: cambia solo le icone play/pausa e volume/muto)
+  // Lettore (solo giradischi): anteprima di 30 secondi dell'album selezionato
   const playButton = qs("#pl");
+  const progress = qs("#pg");
+  const volumeButton = qs("#vb");
+  const caption = qs("#pcap");
+  let audio = null;
+  let shownKey = ""; // album di cui è già stata caricata l'anteprima
+  let previewSeq = 0; // per ignorare le risposte arrivate in ritardo
+  const setPlayIcon = (playing) => {
+    playButton.innerHTML = `<img src="${playing ? IMG.pause : IMG.play}" alt="">`;
+    playButton.setAttribute("aria-label", playing ? "Pausa" : "Riproduci anteprima");
+  };
+  const loadPreview = async (item) => {
+    const key = (item.m && item.m[0] ? item.m[0] : "") + "|" + item.t;
+    if (key === shownKey) return; // stesso album: non interrompere ciò che sta suonando
+    shownKey = key;
+    const seq = ++previewSeq;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    setPlayIcon(false);
+    progress.value = 0;
+    progress.disabled = playButton.disabled = true;
+    caption.textContent = "Cerco l'anteprima…";
+    const info = await fetchPreview(item);
+    if (seq !== previewSeq || !playButton.isConnected) return; // nel frattempo è cambiato album o sezione
+    if (!info || !info.preview) {
+      caption.textContent = "Anteprima non disponibile";
+      return;
+    }
+    audio.src = info.preview;
+    progress.disabled = playButton.disabled = false;
+    caption.textContent = `♪ ${info.track} · ${info.artist} (anteprima da Apple Music)`;
+  };
   if (playButton) {
-    let playing = false,
-      muted = false;
-    playButton.onclick = () => {
-      playing = !playing;
-      playButton.innerHTML = `<img src="${playing ? IMG.pause : IMG.play}" alt="">`;
-      playButton.setAttribute("aria-label", playing ? "Pausa" : "Riproduci");
+    audio = new Audio();
+    audio.preload = "none";
+    activeAudio = audio;
+    audio.onplay = () => setPlayIcon(true);
+    audio.onpause = audio.onended = () => setPlayIcon(false);
+    audio.ontimeupdate = () => {
+      progress.value = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
     };
-    const volumeButton = qs("#vb");
+    audio.onerror = () => {
+      if (audio.getAttribute("src")) caption.textContent = "Non riesco a riprodurre l'anteprima";
+    };
+    playButton.onclick = () =>
+      audio.paused
+        ? audio.play().catch(() => {
+            caption.textContent = "Non riesco a riprodurre l'anteprima";
+          })
+        : audio.pause();
+    progress.oninput = () => {
+      if (audio.duration) audio.currentTime = (progress.value / 100) * audio.duration;
+    };
     volumeButton.onclick = () => {
-      muted = !muted;
-      volumeButton.innerHTML = `<img src="${muted ? IMG.mute : IMG.vol}" alt="">`;
-      volumeButton.setAttribute(
-        "aria-label",
-        muted ? "Attiva audio" : "Disattiva audio",
-      );
+      audio.muted = !audio.muted;
+      volumeButton.innerHTML = `<img src="${audio.muted ? IMG.mute : IMG.vol}" alt="">`;
+      volumeButton.setAttribute("aria-label", audio.muted ? "Attiva audio" : "Disattiva audio");
     };
   }
 
@@ -875,89 +927,141 @@ function renderGreenScreenScene(
 const FOLDERS = ["Portfolio", "Internships", "Education"];
 const WINDOW_DOTS =
   '<button class="dots" type="button" aria-label="Chiudi finestra"><i></i><i></i><i></i></button>';
+// Indirizzi per "Apri in un'altra scheda"
 const LINKS = {
   Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
   Internships: "https://canva.link/mdr8v5q85bu5247",
 };
-// true = i siti Canva compaiono dentro lo schermo (serve che la pagina sia su un tuo hosting)
-const EMBED_CANVA = true;
-// Indirizzi usati dentro lo schermo. I link brevi di Canva (canva.link) non possono stare in un
-// iframe: serve il link di incorporamento ufficiale ("Condividi > Altro > Incorpora"),
+// Indirizzi usati dentro lo schermo ("Apri qui"). I link brevi di Canva (canva.link) non possono
+// stare in un iframe: serve il link di incorporamento ufficiale ("Condividi > Altro > Incorpora"),
 // che finisce con /view?embed
 const EMBED_LINKS = {
   Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
   Internships:
     "https://www.canva.com/design/DAHX6EjHoI8/APK0SVL2XBgIMM720MicCQ/view?embed",
 };
-const canvaFrame = (name) =>
-  EMBED_CANVA
-    ? `<iframe class="fr" src="${EMBED_LINKS[name]}" title="${name}" loading="lazy"></iframe>`
-    : "";
+const clockText = () =>
+  new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const minimizeButton = (cssClass = "") =>
+  `<button class="min ${cssClass}" type="button" aria-label="Riduci"><img src="${IMG.min}" alt=""></button>`;
+
+// Piccola finestra che chiede dove aprire la cartella
+const folderDialog = (name) =>
+  `<div class="dlg-wrap"><div class="dlg" role="dialog" aria-label="Apri ${name}"><img src="${IMG.folder_open}" alt=""><h3>${name}</h3><p>Dove vuoi aprirlo?</p><button class="btn here" type="button" data-n="${name}">Apri qui</button><a class="btn tab" href="${LINKS[name]}" target="_blank" rel="noopener">Apri in un'altra scheda ↗</a></div></div>`;
+
+// Finestra con barra del titolo: puntini (chiudi), titolo, link per la nuova scheda, pulsante riduci
+const windowHtml = (title, body, link) =>
+  `<div class="win"><div class="wbar">${WINDOW_DOTS}<span class="t">${title}</span>${link ? `<a class="ext" href="${link}" target="_blank" rel="noopener">↗ nuova scheda</a>` : ""}${minimizeButton()}</div><div class="wc">${body}</div></div>`;
+const embedFrame = (name) =>
+  `<iframe class="fr" src="${EMBED_LINKS[name]}" title="${name}" onload="this.classList.add('ok')"></iframe>`;
 
 // Contenuto della finestra di ogni cartella
 const FOLDER_WINDOWS = {
-  Portfolio: () =>
-    `<div class="win pf">${WINDOW_DOTS}<div class="top"><b>Amir’s Portfolio</b><span>Not Found</span><span>Bridge</span><span>Octy</span><span>Final Ultimate Notes</span><span>Join Me</span><span>Jesi Racing Team</span><span>Ready to Read</span><span>FENLES</span><span>PergoJesi - Banco di Scena</span></div><div class="card"><a>Home</a><a>About</a><a>Portfolio</a><a>Contact</a><h1>Port<i>folio</i></h1><p>Junior Developer &amp; Brand Designer</p><a class="cta" href="${LINKS.Portfolio}" target="_blank" rel="noopener">visita il portfolio ↗</a></div>${canvaFrame("Portfolio")}</div>`,
-  Internships: () =>
-    `<div class="win it">${WINDOW_DOTS}<h3>My</h3><em>Amir Ghouzlani</em><h1>INTERNSHIPS</h1><div class="pics"><div class="ph"></div><div class="ph"></div></div><div><a class="cta" href="${LINKS.Internships}" target="_blank" rel="noopener">guarda gli internships ↗</a></div>${canvaFrame("Internships")}</div>`,
+  Portfolio: () => windowHtml("Portfolio", embedFrame("Portfolio"), LINKS.Portfolio),
+  Internships: () => windowHtml("Internships", embedFrame("Internships"), LINKS.Internships),
   Education: () =>
-    `<div class="win ed">${WINDOW_DOTS}<h1>Education</h1><p>Qui andrà il tuo percorso di studi.</p></div>`,
+    windowHtml(
+      "Education",
+      `<div class="edu"><h2>Education</h2><p><b>2021–2027 · Informatica</b><br>IIS Marconi Pieralisi, Jesi (AN)</p></div>`,
+    ),
 };
 
 function showDesktop() {
   const screen = qs("#u");
   const screenWrap = qs("#gs");
-  screen.innerHTML = `<div class="desk wall"><div class="menubar"><span>amir ✦</span><span>09:41</span></div>${FOLDERS.map((name) => `<button class="fo" type="button" data-n="${name}"><span class="fi"><img class="c" src="${IMG.folder}" alt=""><img class="o" src="${IMG.folder_open}" alt=""></span>${name}</button>`).join("")}</div>`;
+  screen.innerHTML = `<div class="desk wall"><div class="menubar"><span>amir ✦</span><span>${clockText()}</span></div>${FOLDERS.map((name) => `<button class="fo" type="button" data-n="${name}"><span class="fi"><img class="c" src="${IMG.folder}" alt=""><img class="o" src="${IMG.folder_open}" alt=""></span>${name}</button>`).join("")}</div>`;
+  const closeWindows = () =>
+    screen.querySelectorAll(".win, .dlg-wrap").forEach((el) => el.remove());
   screenWrap.onclick = (e) => {
-    if (e.target.closest(".dots")) {
-      showDesktop(); // pallini della finestra = chiudi
+    if (e.target.closest(".dots, .min")) return closeWindows(); // puntini o "riduci": chiudi la finestra
+    const here = e.target.closest(".btn.here");
+    if (here) {
+      closeWindows();
+      screen.insertAdjacentHTML("beforeend", FOLDER_WINDOWS[here.dataset.n]());
       return;
     }
+    if (e.target.closest(".btn.tab") || e.target.classList.contains("dlg-wrap"))
+      return screen.querySelectorAll(".dlg-wrap").forEach((el) => el.remove()); // (il link si apre da solo)
     const folder = e.target.closest(".fo");
-    if (folder)
+    if (folder) {
+      closeWindows();
+      const name = folder.dataset.n;
       screen.insertAdjacentHTML(
         "beforeend",
-        FOLDER_WINDOWS[folder.dataset.n](),
+        LINKS[name] ? folderDialog(name) : FOLDER_WINDOWS[name](),
       );
+    }
   };
 }
 
 // --- Home dell'iPad: app che aprono il lettore di fumetti ---
-const COMIC_APPS = ["Not Found", "Falene Eterne"];
-const COMIC_PAGES = 25; // numero di pagine (segnaposto finché non ci sono quelle vere)
+// embed = indirizzo di un fumetto sfogliabile online (si apre dentro lo schermo dell'iPad).
+// In alternativa le pagine sono immagini numerate in una cartella: <dir>/01.<ext>, 02.<ext>…
+// con pages = quante sono (0 = non ancora caricate)
+const COMICS = [
+  {
+    name: "Not Found",
+    embed: "https://heyzine.com/flip-book/3495d8e6a7.html", // sfoglia il fumetto da Heyzine
+    dir: "img_fumetti/not-found",
+    pages: 0,
+    ext: "webp",
+  },
+  { name: "Falene Eterne", dir: "img_fumetti/falene-eterne", pages: 0, ext: "webp" },
+];
+const pageUrl = (comic, n) => `${comic.dir}/${String(n).padStart(2, "0")}.${comic.ext}`;
 
 function showIpadHome() {
   const screen = qs("#u");
   const screenWrap = qs("#gs");
   qs("#sd").innerHTML = "";
-  screen.innerHTML = `<div class="pad wall"><div class="sbar"><span>amir</span><span>100%</span></div><div style="width:100%;height:1em"></div>${COMIC_APPS.map((name) => `<button class="app" type="button" data-n="${name}"><i></i>${name}</button>`).join("")}</div>`;
+  screen.innerHTML = `<div class="pad wall"><div class="sbar"><span>amir</span><span>${clockText()}</span></div><div style="width:100%;height:1em"></div>${COMICS.map((comic, i) => `<button class="app" type="button" data-i="${i}"><i></i>${comic.name}</button>`).join("")}</div>`;
   screenWrap.onclick = (e) => {
     const app = e.target.closest(".app");
-    if (app) showComicReader(app.dataset.n);
+    if (app) showComicReader(COMICS[+app.dataset.i]);
   };
 }
 
 // Lettore a due pagine affiancate (una sola su mobile) con barra di scorrimento
-function showComicReader(name) {
+function showComicReader(comic) {
   const screen = qs("#u");
   qs("#gs").onclick = null;
+  const total = comic.pages;
+  qs("#sd").innerHTML = `<h2>${comic.name}</h2>`;
+  const homeButton = '<button class="hm" id="hm" type="button" aria-label="Home"></button>';
+  if (comic.embed) {
+    // fumetto online: la sua barra dei comandi sta in basso, quindi qui c'è solo il pulsante "riduci"
+    screen.innerHTML = `<div class="emb"><iframe class="fr" src="${comic.embed}" title="${comic.name}" allow="fullscreen" allowfullscreen onload="this.classList.add('ok')"></iframe></div>${minimizeButton("rdmin")}`;
+    qs(".rdmin").onclick = showIpadHome;
+    return;
+  }
+  if (!total) {
+    screen.innerHTML = `<div class="rd empty"><p>Le pagine di “${comic.name}” non sono ancora state caricate.</p></div>${minimizeButton("rdmin")}${homeButton}`;
+    qs(".rdmin").onclick = qs("#hm").onclick = showIpadHome;
+    return;
+  }
   let page = 1;
-  screen.innerHTML = `<div class="rd"><div id="pl1"></div><div id="pl2"></div></div><button class="nv" id="pv" type="button" aria-label="Pagina precedente">‹</button><button class="nv r" id="nx" type="button" aria-label="Pagina successiva">›</button><div class="bar"><input type="range" id="rg" min="1" max="${COMIC_PAGES}" value="1" aria-label="Pagina"><span id="rn"></span></div><button class="hm" id="hm" type="button" aria-label="Home"></button>`;
+  screen.innerHTML = `<div class="rd"><div id="pl1"></div><div id="pl2"></div></div><button class="nv" id="pv" type="button" aria-label="Pagina precedente">‹</button><button class="nv r" id="nx" type="button" aria-label="Pagina successiva">›</button><div class="bar"><input type="range" id="rg" min="1" max="${total}" value="1" aria-label="Pagina"><span id="rn"></span></div>${minimizeButton("rdmin")}${homeButton}`;
+  const pagesPerStep = () => (isMobile() ? 1 : 2);
+  const showPage = (box, n) => {
+    box.innerHTML =
+      n >= 1 && n <= total ? `<img src="${pageUrl(comic, n)}" alt="Pagina ${n}">` : "";
+  };
   const goToPage = (n) => {
-    page = Math.max(1, Math.min(COMIC_PAGES, n));
-    qs("#pl1").textContent = "pagina " + page;
-    qs("#pl2").textContent = "pagina " + Math.min(COMIC_PAGES, page + 1);
+    page = Math.max(1, Math.min(total, n));
+    showPage(qs("#pl1"), page);
+    showPage(qs("#pl2"), page + 1);
     qs("#rg").value = page;
-    qs("#rn").textContent = page + " / " + COMIC_PAGES;
+    qs("#rn").textContent = page + " / " + total;
+    // scarica in anticipo le pagine successive
+    [page + 2, page + 3].forEach((p) => {
+      if (p <= total) new Image().src = pageUrl(comic, p);
+    });
   };
   goToPage(1);
-  const pagesPerStep = () => (isMobile() ? 1 : 2);
   qs("#pv").onclick = () => goToPage(page - pagesPerStep());
   qs("#nx").onclick = () => goToPage(page + pagesPerStep());
   qs("#rg").oninput = (e) => goToPage(+e.target.value);
-  qs("#hm").onclick = showIpadHome;
-  qs("#sd").innerHTML =
-    `<h2>${name}</h2><p>Descrizione del fumetto: trama e note. Qui andrà il lettore con le pagine vere.</p>`;
+  qs(".rdmin").onclick = qs("#hm").onclick = showIpadHome;
 }
 
 /* ---------- 7. Scena quaderno: feedback e disegno libero ---------- */
@@ -965,7 +1069,7 @@ function showComicReader(name) {
 function renderNotebookScene(pin) {
   const PEN_COLORS = ["#14101c", "#ff4a3d", "#ffb3d9", "#0a35ff"];
   sceneContent.innerHTML = `<div class="bd bl gbd"><img src="${IMG.q2}" alt=""></div><div class="veil on gbd"></div><div class="fit" id="ft"><img src="${IMG.q1}" alt=""><img class="b" src="${IMG.q2}" alt=""><div class="ttl">${pin.title}</div>
-  <h2 class="ov fbt">Feedback</h2><div class="fb ov"><textarea id="fbt" placeholder="Che cosa posso cambiare?" aria-label="Feedback"></textarea><button id="send" type="button" aria-label="Invia">↑</button></div><p class="ov" id="ok"></p>
+  <h2 class="ov fbt">Feedback</h2><input class="ov fbe" id="fbm" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="La tua email (facoltativa)" aria-label="La tua email"><div class="fb ov"><textarea id="fbt" placeholder="Che cosa posso cambiare?" aria-label="Feedback" maxlength="2000"></textarea><button id="send" type="button" aria-label="Invia">↑</button></div><input class="hp" id="fbh" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="ov" id="ok" role="status"></p>
   <canvas id="cv" width="592" height="996"></canvas>
   <svg class="ar" viewBox="0 0 1456 819"><g font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="30" font-weight="900"><text x="885" y="96" fill="none" stroke="#14101c" stroke-width="7" stroke-linejoin="round">Disegna!</text><text x="885" y="96" fill="#fff">Disegna!</text></g><path d="M1008 98C1055 104 1055 172 942 183M955 171L941 183L954 196" fill="none" stroke="#14101c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M1008 98C1055 104 1055 172 942 183M955 171L941 183L954 196" fill="none" stroke="#ffb3d9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <div class="ov" id="tl"><button class="ic on" id="pen" type="button" style="left:56px" aria-label="Penna"><img src="${IMG.pen}" alt=""></button><button class="ic" id="era" type="button" style="left:157px" aria-label="Gomma"><img src="${IMG.eraser}" alt=""></button><input id="psz" type="range" min="1" max="12" value="3" style="left:56px" aria-label="Spessore penna"><input id="esz" type="range" min="5" max="40" value="15" style="left:157px" aria-label="Spessore gomma">${PEN_COLORS.map((color, i) => `<button class="c ${i ? "" : "on"}" type="button" data-c="${color}" style="left:${32 + i * 56.3}px;background:${color}" aria-label="Colore ${i + 1}"></button>`).join("")}</div></div>`;
@@ -1073,13 +1177,75 @@ function renderNotebookScene(pin) {
       }),
   );
 
-  // Invio del feedback (per ora solo grafico: svuota il campo e ringrazia)
-  qs("#send").onclick = () => {
-    if (qs("#fbt").value.trim()) {
-      qs("#fbt").value = "";
-      qs("#ok").textContent = "Grazie per il feedback!";
-    }
+  // Invio del feedback: email (facoltativa) + messaggio + eventuale disegno → /api/feedback → email ad Amir
+  const feedbackText = qs("#fbt");
+  const feedbackEmail = qs("#fbm");
+  const statusEl = qs("#ok");
+  const sendButton = qs("#send");
+  let sending = false;
+  const showStatus = (text, isError = false) => {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("err", isError);
   };
+  // Il disegno viene allegato solo se sul quaderno c'è davvero qualcosa
+  const canvasHasDrawing = () => {
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true;
+    return false;
+  };
+  const sendFeedback = async () => {
+    if (sending) return;
+    const message = feedbackText.value.trim();
+    const email = feedbackEmail.value.trim();
+    if (!message) {
+      showStatus("Scrivi un messaggio prima di inviare.", true);
+      feedbackText.focus();
+      return;
+    }
+    if (email && !feedbackEmail.checkValidity()) {
+      showStatus("L'email non sembra valida.", true);
+      feedbackEmail.focus();
+      return;
+    }
+    sending = true;
+    sendButton.disabled = true;
+    showStatus("Invio in corso…");
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          email,
+          website: qs("#fbh").value, // campo trappola per i bot: resta vuoto per le persone
+          drawing: canvasHasDrawing() ? canvas.toDataURL("image/png") : "",
+        }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      feedbackText.value = "";
+      feedbackEmail.value = "";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      showStatus("Grazie! Il messaggio è arrivato ✦");
+    } catch (err) {
+      showStatus("Non è partito. Riprova tra poco.", true);
+    }
+    sending = false;
+    sendButton.disabled = false;
+  };
+  sendButton.onclick = sendFeedback;
+  // Invio = manda (con il mouse; Maiusc+Invio va a capo). Sul telefono Invio va a capo.
+  feedbackText.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && hasFinePointer) {
+      e.preventDefault();
+      sendFeedback();
+    }
+  });
+  feedbackEmail.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      feedbackText.focus();
+    }
+  });
 }
 
 /* ---------- 8. Tabella delle scene: id del pin → funzione che la disegna ---------- */

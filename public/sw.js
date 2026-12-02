@@ -1,10 +1,10 @@
 /* Cache del browser.
-   - assets/ e img_libri/, img_album/, img_disegni/ (foto, icone, copertine): si servono
+   - assets/ e img_libri/, img_album/, img_disegni/, img_fumetti/ (foto, icone, copertine): si servono
      subito dalla cache e si aggiornano in background
    - pagina, css, js: prima la rete (gli aggiornamenti arrivano subito), cache solo se offline
    - /api/ (dati dal server): non viene toccato
    Per forzare il ricaricamento di tutto, cambia il numero di versione qui sotto. */
-const CACHE = "amir-v2";
+const CACHE = "amir-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) =>
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/")) return; // dati dal server: mai dalla cache
 
   // foto, icone e copertine: subito dalla cache, aggiornate in background
-  if (url.pathname.includes("/assets/") || /\/img_(libri|album|disegni)\//.test(url.pathname)) {
+  if (url.pathname.includes("/assets/") || /\/img_(libri|album|disegni|fumetti)\//.test(url.pathname)) {
     e.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const hit = await cache.match(req);

@@ -868,19 +868,48 @@ body.mob:not(.z) .edge.r.on .eb {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* Copertina: .cover è la cornice ferma (dà la prospettiva e l'area del mouse), .cface è la
+   faccia che si inclina al passaggio del mouse */
 .cover {
   position: absolute;
+  perspective: 1100px; /* proporzionata alla grandezza: 500px per una card di 200px, qui circa il doppio */
+  left: 508px;
+  top: 112px;
+  width: 440px;
+  height: 590px;
+}
+.cface {
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
   background: var(--pink);
   border: 3px solid var(--ink);
   border-radius: 26px;
   box-shadow: 11px 11px 0 var(--blue);
-  left: 508px;
-  top: 112px;
-  width: 440px;
-  height: 590px;
   overflow: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.5s;
+}
+@media (hover: hover) {
+  .cover:hover .cface {
+    transform: translateZ(20px) rotateX(20deg) rotateY(20deg);
+  }
+  /* miniature nella lista: stesso effetto, più leggero */
+  .th {
+    will-change: transform;
+    transition: transform 0.5s;
+  }
+  .item:hover .th {
+    transform: perspective(260px) translateZ(8px) rotateX(16deg) rotateY(16deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover:hover .cface,
+  .item:hover .th {
+    transform: none;
+  }
 }
 .gir .cover {
   left: 493px;
@@ -891,18 +920,6 @@ body.mob:not(.z) .edge.r.on .eb {
 .cover img {
   width: 46%;
   animation: spin 18s linear infinite;
-}
-.cover::after {
-  content: "copertina";
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
-  background: #fff;
-  border: 2.5px solid var(--ink);
-  border-radius: 999px;
-  padding: 3px 14px;
-  font-weight: 700;
-  transform: rotate(4deg);
 }
 .player {
   position: absolute;
@@ -1416,9 +1433,9 @@ body.mob:not(.z) .edge.r.on .eb {
 }
 .fb {
   left: 330px;
-  top: 338px;
+  top: 400px;
   width: 268px;
-  height: 245px;
+  height: 195px;
   background: #fff;
   border: 3px solid var(--ink);
   border-radius: 18px;
@@ -1427,7 +1444,7 @@ body.mob:not(.z) .edge.r.on .eb {
 }
 .fb textarea {
   width: 100%;
-  height: 170px;
+  height: 118px;
   border: 0;
   outline: 0;
   resize: none;
@@ -1634,6 +1651,8 @@ body.mob .fit > img {
   aspect-ratio: 3/4;
   flex: 0 1 auto;
   min-width: 0;
+}
+.fit.m .cface {
   box-shadow: 7px 7px 0 var(--blue);
 }
 .fit.m.gir .cover {
@@ -1884,4 +1903,286 @@ body.wait #loader {
 }
 #world picture {
   display: contents;
+}
+
+/* ==========================================================================
+   Aggiunte: pulsante "riduci", email del feedback, finestre del pc, player, modalità leggera
+   ========================================================================== */
+
+/* Pulsante "riduci" con l'icona a quattro angoli */
+.min {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: var(--pink);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  flex: none;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.min:hover {
+  transform: scale(1.1) rotate(-6deg);
+}
+.min img {
+  width: 55%;
+  height: 55%;
+  display: block;
+}
+#me .x.min {
+  width: 38px;
+  height: 38px;
+}
+
+/* Feedback: campo email sopra il messaggio */
+.fbe {
+  left: 330px;
+  top: 338px;
+  width: 268px;
+  height: 48px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  outline: 0;
+  box-shadow: 6px 6px 0 var(--pink);
+}
+.fbe:focus,
+.fb:focus-within {
+  border-color: var(--blue);
+}
+.hp {
+  position: absolute;
+  left: -9999px;
+  opacity: 0;
+  pointer-events: none;
+}
+#send:disabled {
+  opacity: 0.5;
+}
+#ok.err {
+  color: #ffd1cc;
+}
+.fit.m .fbe {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 100%;
+  flex: none;
+}
+
+/* Liste vuote o in caricamento */
+.empty {
+  margin: 10px;
+  font-weight: 700;
+}
+
+/* Lettore dell'anteprima (giradischi) */
+.pcap {
+  position: absolute;
+  left: 493px;
+  top: 722px;
+  width: 470px;
+  text-align: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.player #pl:disabled,
+.player input:disabled {
+  opacity: 0.45;
+}
+.fit.m .pcap {
+  position: static;
+  width: auto;
+  flex: none;
+  font-size: 12px;
+}
+.fit.m.lm .pcap {
+  display: none;
+}
+
+/* Pc: barra della finestra, piccola finestra "dove aprire", contenuto */
+.win {
+  display: flex;
+  flex-direction: column;
+}
+.wbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.35em 0.6em;
+  background: #fff;
+  color: var(--ink);
+  border-bottom: 0.1em solid rgba(20, 16, 28, 0.15);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.wbar .dots {
+  position: static;
+  padding: 0;
+  border-radius: 0;
+}
+.wbar .t {
+  flex: 1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wbar .ext {
+  color: var(--blue);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.wbar .ext:hover {
+  text-decoration: underline;
+}
+.wbar .min {
+  width: 1.9em;
+  height: 1.9em;
+  border-width: 0.14em;
+}
+.wc {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.wc::before,
+.emb::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3em;
+  height: 3em;
+  margin: -1.5em 0 0 -1.5em;
+  background: url("../assets/icons/star.png") center / contain no-repeat;
+  animation: spin 1.4s linear infinite;
+}
+.fr {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.fr.ok {
+  opacity: 1;
+}
+.edu {
+  position: relative;
+  padding: 1.2em 1.4em;
+  font-weight: 400;
+  background: #fff;
+  min-height: 100%;
+}
+.edu h2 {
+  margin: 0 0 0.4em;
+  font-size: 2em;
+}
+.edu p {
+  margin: 0;
+  line-height: 1.4;
+}
+.dlg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 16, 28, 0.3);
+}
+.dlg {
+  width: min(17em, 86%);
+  padding: 1.1em 1.3em 1.2em;
+  text-align: center;
+  background: var(--cream);
+  color: var(--ink);
+  border: 0.14em solid var(--ink);
+  border-radius: 1.1em;
+  box-shadow: 0.4em 0.4em 0 var(--blue);
+  animation: win 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.dlg img {
+  width: 3.4em;
+  height: 3.4em;
+}
+.dlg h3 {
+  margin: 0.2em 0 0;
+  font-size: 1.3em;
+}
+.dlg p {
+  margin: 0.2em 0 0.7em;
+  font-weight: 400;
+}
+.dlg .btn {
+  display: block;
+  width: 100%;
+  margin-top: 0.5em;
+  padding: 0.5em 0.8em;
+  border: 0.14em solid var(--ink);
+  border-radius: 999px;
+  background: var(--pink);
+  color: var(--ink);
+  font-size: 0.8em;
+  font-weight: 700;
+  text-decoration: none;
+}
+.dlg .btn.tab {
+  background: #fff;
+  color: var(--blue);
+}
+.dlg .btn:hover {
+  transform: translateY(-2px);
+}
+
+/* iPad: pulsante riduci sul lettore, messaggio senza pagine, pagine come immagini */
+.rdmin {
+  position: absolute;
+  right: 0.7em;
+  top: 0.7em;
+  z-index: 3;
+  width: 2.2em;
+  height: 2.2em;
+  border-width: 0.14em;
+}
+.rd.empty {
+  display: grid;
+  place-items: center;
+  padding: 2em;
+  text-align: center;
+  background: #14101c;
+  color: #fff;
+  font-size: 1.05em;
+}
+.rd.empty p {
+  margin: 0;
+  max-width: 22em;
+}
+.rd > div img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Dispositivo lento (vedi watchPerformance in main.js): niente rotazione delle stelle né sfocatura */
+body.lite .sb,
+body.lite .cover img {
+  animation: none !important;
+}
+body.lite.z #world {
+  filter: none;
+}
+
+/* Fumetto online dentro l'iPad */
+.emb {
+  position: absolute;
+  inset: 0;
+  background: #14101c;
 }
