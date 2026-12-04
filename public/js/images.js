@@ -44,7 +44,7 @@ const IMG = {
   search: "assets/icons/search.png",
   folder: "assets/icons/folder.png",
   folder_open: "assets/icons/folder-open.png",
-  min: "assets/icons/minimize.png", // riduci / chiudi finestra
+  close: "assets/icons/close.png", // chiudi finestra, fumetto e card
 };
 
 // Chiavi che sono foto (tutte le altre sono icone)

@@ -19,9 +19,9 @@
 const LAYOUT = {
   photoSize: [1920, 1080],
   monitorMatrix:
-    "matrix3d(0.836047,0.006340,0.000000,0.000023,-0.025396,0.803033,0.000000,-0.000032,0.000000,0.000000,1.000000,0.000000,200.234428,29.912231,0.000000,1.000000)",
+    "matrix3d(0.847700,0.006862,0.000000,0.000024,-0.011822,0.816535,0.000000,-0.000020,0.000000,0.000000,1.000000,0.000000,191.450761,27.447694,0.000000,1.000000)",
   ipadMatrix:
-    "matrix3d(0.665041,0.008561,0.000000,0.000016,-0.016309,0.645829,0.000000,-0.000020,0.000000,0.000000,1.000000,0.000000,151.746930,168.916331,0.000000,1.000000)",
+    "matrix3d(0.668415,0.008071,0.000000,0.000016,-0.015727,0.649970,0.000000,-0.000019,0.000000,0.000000,1.000000,0.000000,149.607980,167.581487,0.000000,1.000000)",
   // Punto "attivo" del cursore personalizzato
   cursorHotspotX: 8,
   cursorHotspotY: 0,
@@ -368,6 +368,7 @@ function switchScene(pin) {
     document.body.classList.remove("wait");
     if (currentPin !== pin) return; // nel frattempo è cambiato qualcosa
     stopPreview();
+    stopCoverTilt();
     sceneContent.innerHTML = "";
     refitScene = null;
     SCENES[pin.id](pin);
@@ -424,6 +425,7 @@ function openScene(pin) {
 // Chiude la scena e riporta la camera alla vista iniziale
 function closeScene() {
   stopPreview();
+  stopCoverTilt();
   document.body.classList.remove("dr", "wait");
   scene.classList.remove("on");
   document.body.classList.remove("so");
@@ -663,11 +665,51 @@ const fetchPreview = (item) => {
   return previewCache.get(key);
 };
 
+/* ---------- Copertina 3D che segue il mouse ----------
+   La card si inclina verso il mouse quando è vicino (entro il "raggio d'influenza"), un riflesso
+   di luce ne segue la posizione e l'immagine si solleva davanti alla cornice. */
+const TILT_MAX_DEG = 20;
+const TILT_LIFT_PX = 30;
+let tiltHandler = null;
+function stopCoverTilt() {
+  if (tiltHandler) document.removeEventListener("pointermove", tiltHandler);
+  tiltHandler = null;
+}
+function startCoverTilt() {
+  stopCoverTilt();
+  if (!hasFinePointer || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cover = sceneContent.querySelector(".cover");
+  const face = sceneContent.querySelector(".cface");
+  if (!cover || !face) return;
+  let frame = 0;
+  let last = null;
+  const update = () => {
+    frame = 0;
+    const rect = cover.getBoundingClientRect();
+    if (!rect.width) return;
+    const radius = rect.height * 0.7; // raggio d'influenza (250px per una card alta 360px)
+    const dx = last.clientX - (rect.left + rect.width / 2);
+    const dy = last.clientY - (rect.top + rect.height / 2);
+    const intensity = Math.max(0, 1 - Math.hypot(dx, dy) / radius);
+    face.style.transform = `rotateX(${-(dy / radius) * TILT_MAX_DEG * intensity}deg) rotateY(${(dx / radius) * TILT_MAX_DEG * intensity}deg)`;
+    face.style.setProperty("--mouse-x", last.clientX - rect.left + "px");
+    face.style.setProperty("--mouse-y", last.clientY - rect.top + "px");
+    face.style.setProperty("--glow", intensity.toFixed(2));
+    face.style.setProperty("--lift", TILT_LIFT_PX * intensity + "px");
+  };
+  tiltHandler = (e) => {
+    last = e;
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+  document.addEventListener("pointermove", tiltHandler);
+}
+
 function renderListScene(pin) {
   stopPreview();
+  stopCoverTilt();
   const config = LISTS[pin.id];
   sceneContent.innerHTML = `<div class="bd" id="bd"><img src="${IMG[config.bgImage]}" alt=""><img class="b" src="${IMG[config.bgImage2 || config.bgImage]}" alt=""></div><div class="veil" id="vl"></div>
-  <div class="fit fade ${config.cssClass}"><div class="ttl">${pin.title}</div><aside class="list"><div class="lh"><label class="search"><span>☰</span><input id="q" placeholder="Cerca..." aria-label="Cerca"><button id="sx" type="button" aria-label="Cerca"><img src="${IMG.search}" alt=""></button></label><div class="chips">${config.filters.map((f) => `<button class="chip" type="button">${f}</button>`).join("")}</div></div><div id="items"></div></aside><div class="cw"><button class="arw" id="pv2" type="button" aria-label="Precedente">‹</button><div class="cover"><div class="cface">${starImg()}</div></div><button class="arw" id="nx2" type="button" aria-label="Successivo">›</button></div>${config.hasPlayer ? `<div class="player"><button id="pl" type="button" aria-label="Riproduci anteprima" disabled><img src="${IMG.play}" alt=""></button><input id="pg" type="range" min="0" max="100" step="0.1" value="0" aria-label="Avanzamento" disabled><button id="vb" class="vb" type="button" aria-label="Disattiva audio"><img src="${IMG.vol}" alt=""></button></div><div class="pcap" id="pcap"></div>` : ""}<article class="dt"><div class="cnt" id="cnt"></div><h2><span id="dt"></span><span class="rt" id="rt" role="img"></span></h2><p id="dd"></p></article></div>`;
+  <div class="fit fade ${config.cssClass}"><div class="ttl">${pin.title}</div><aside class="list"><div class="lh"><label class="search"><span>☰</span><input id="q" placeholder="Cerca..." aria-label="Cerca"><button id="sx" type="button" aria-label="Cerca"><img src="${IMG.search}" alt=""></button></label><div class="chips">${config.filters.map((f) => `<button class="chip" type="button">${f}</button>`).join("")}</div></div><div id="items"></div></aside><div class="cw"><button class="arw" id="pv2" type="button" aria-label="Precedente">‹</button><div class="cover"><div class="cface"><div class="cin">${starImg()}</div></div></div><button class="arw" id="nx2" type="button" aria-label="Successivo">›</button></div>${config.hasPlayer ? `<div class="player"><button id="pl" type="button" aria-label="Riproduci anteprima" disabled><img src="${IMG.play}" alt=""></button><input id="pg" type="range" min="0" max="100" step="0.1" value="0" aria-label="Avanzamento" disabled><button id="vb" class="vb" type="button" aria-label="Disattiva audio"><img src="${IMG.vol}" alt=""></button></div><div class="pcap" id="pcap"></div>` : ""}<article class="dt"><div class="cnt" id="cnt"></div><h2><span id="dt"></span><span class="rt" id="rt" role="img"></span></h2><p id="dd"></p></article></div>`;
   setupSceneFit();
 
   const background = qs("#bd");
@@ -705,7 +747,7 @@ function renderListScene(pin) {
         if (near.c) prefetchCover(pin.id, near.c);
       });
     qs("#dt").textContent = item.t;
-    sceneContent.querySelector(".cface").innerHTML = item.c
+    sceneContent.querySelector(".cin").innerHTML = item.c
       ? coverImgHtml(
           pin.id,
           item,
@@ -889,6 +931,7 @@ function renderListScene(pin) {
   }
 
   drawList();
+  startCoverTilt();
   dataLoaded.then(() => {
     if (listBox.isConnected) drawList(); // i dati del server sono arrivati dopo l'apertura
   });
@@ -925,33 +968,31 @@ function renderGreenScreenScene(
 
 // --- Desktop del pc: cartelle che aprono finestre ---
 const FOLDERS = ["Portfolio", "Internships", "Education"];
-const WINDOW_DOTS =
-  '<button class="dots" type="button" aria-label="Chiudi finestra"><i></i><i></i><i></i></button>';
 // Indirizzi per "Apri in un'altra scheda"
 const LINKS = {
-  Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
+  Portfolio: "https://canva.link/amir-ghouzlani",
   Internships: "https://canva.link/mdr8v5q85bu5247",
 };
 // Indirizzi usati dentro lo schermo ("Apri qui"). I link brevi di Canva (canva.link) non possono
 // stare in un iframe: serve il link di incorporamento ufficiale ("Condividi > Altro > Incorpora"),
 // che finisce con /view?embed
 const EMBED_LINKS = {
-  Portfolio: "https://shittify-home.my.canva.site/amirportfolio",
+  Portfolio: "https://canva.link/amir-ghouzlani",
   Internships:
     "https://www.canva.com/design/DAHX6EjHoI8/APK0SVL2XBgIMM720MicCQ/view?embed",
 };
 const clockText = () =>
   new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-const minimizeButton = (cssClass = "") =>
-  `<button class="min ${cssClass}" type="button" aria-label="Riduci"><img src="${IMG.min}" alt=""></button>`;
+const closeButton = (cssClass = "") =>
+  `<button class="cls ${cssClass}" type="button" aria-label="Chiudi"><img src="${IMG.close}" alt=""></button>`;
 
 // Piccola finestra che chiede dove aprire la cartella
 const folderDialog = (name) =>
   `<div class="dlg-wrap"><div class="dlg" role="dialog" aria-label="Apri ${name}"><img src="${IMG.folder_open}" alt=""><h3>${name}</h3><p>Dove vuoi aprirlo?</p><button class="btn here" type="button" data-n="${name}">Apri qui</button><a class="btn tab" href="${LINKS[name]}" target="_blank" rel="noopener">Apri in un'altra scheda ↗</a></div></div>`;
 
-// Finestra con barra del titolo: puntini (chiudi), titolo, link per la nuova scheda, pulsante riduci
+// Finestra con barra del titolo: titolo, link per la nuova scheda, pulsante chiudi
 const windowHtml = (title, body, link) =>
-  `<div class="win"><div class="wbar">${WINDOW_DOTS}<span class="t">${title}</span>${link ? `<a class="ext" href="${link}" target="_blank" rel="noopener">↗ nuova scheda</a>` : ""}${minimizeButton()}</div><div class="wc">${body}</div></div>`;
+  `<div class="win"><div class="wbar"><span class="t">${title}</span>${link ? `<a class="ext" href="${link}" target="_blank" rel="noopener">↗ nuova scheda</a>` : ""}${closeButton()}</div><div class="wc">${body}</div></div>`;
 const embedFrame = (name) =>
   `<iframe class="fr" src="${EMBED_LINKS[name]}" title="${name}" onload="this.classList.add('ok')"></iframe>`;
 
@@ -973,7 +1014,7 @@ function showDesktop() {
   const closeWindows = () =>
     screen.querySelectorAll(".win, .dlg-wrap").forEach((el) => el.remove());
   screenWrap.onclick = (e) => {
-    if (e.target.closest(".dots, .min")) return closeWindows(); // puntini o "riduci": chiudi la finestra
+    if (e.target.closest(".cls")) return closeWindows(); // "chiudi": chiude la finestra
     const here = e.target.closest(".btn.here");
     if (here) {
       closeWindows();
@@ -1030,17 +1071,17 @@ function showComicReader(comic) {
   const homeButton = '<button class="hm" id="hm" type="button" aria-label="Home"></button>';
   if (comic.embed) {
     // fumetto online: la sua barra dei comandi sta in basso, quindi qui c'è solo il pulsante "riduci"
-    screen.innerHTML = `<div class="emb"><iframe class="fr" src="${comic.embed}" title="${comic.name}" allow="fullscreen" allowfullscreen onload="this.classList.add('ok')"></iframe></div>${minimizeButton("rdmin")}`;
+    screen.innerHTML = `<div class="emb"><iframe class="fr" src="${comic.embed}" title="${comic.name}" allow="fullscreen" allowfullscreen onload="this.classList.add('ok')"></iframe></div>${closeButton("rdmin")}`;
     qs(".rdmin").onclick = showIpadHome;
     return;
   }
   if (!total) {
-    screen.innerHTML = `<div class="rd empty"><p>Le pagine di “${comic.name}” non sono ancora state caricate.</p></div>${minimizeButton("rdmin")}${homeButton}`;
+    screen.innerHTML = `<div class="rd empty"><p>Le pagine di “${comic.name}” non sono ancora state caricate.</p></div>${closeButton("rdmin")}${homeButton}`;
     qs(".rdmin").onclick = qs("#hm").onclick = showIpadHome;
     return;
   }
   let page = 1;
-  screen.innerHTML = `<div class="rd"><div id="pl1"></div><div id="pl2"></div></div><button class="nv" id="pv" type="button" aria-label="Pagina precedente">‹</button><button class="nv r" id="nx" type="button" aria-label="Pagina successiva">›</button><div class="bar"><input type="range" id="rg" min="1" max="${total}" value="1" aria-label="Pagina"><span id="rn"></span></div>${minimizeButton("rdmin")}${homeButton}`;
+  screen.innerHTML = `<div class="rd"><div id="pl1"></div><div id="pl2"></div></div><button class="nv" id="pv" type="button" aria-label="Pagina precedente">‹</button><button class="nv r" id="nx" type="button" aria-label="Pagina successiva">›</button><div class="bar"><input type="range" id="rg" min="1" max="${total}" value="1" aria-label="Pagina"><span id="rn"></span></div>${closeButton("rdmin")}${homeButton}`;
   const pagesPerStep = () => (isMobile() ? 1 : 2);
   const showPage = (box, n) => {
     box.innerHTML =
@@ -1069,7 +1110,7 @@ function showComicReader(comic) {
 function renderNotebookScene(pin) {
   const PEN_COLORS = ["#14101c", "#ff4a3d", "#ffb3d9", "#0a35ff"];
   sceneContent.innerHTML = `<div class="bd bl gbd"><img src="${IMG.q2}" alt=""></div><div class="veil on gbd"></div><div class="fit" id="ft"><img src="${IMG.q1}" alt=""><img class="b" src="${IMG.q2}" alt=""><div class="ttl">${pin.title}</div>
-  <h2 class="ov fbt">Feedback</h2><input class="ov fbe" id="fbm" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="La tua email (facoltativa)" aria-label="La tua email"><div class="fb ov"><textarea id="fbt" placeholder="Che cosa posso cambiare?" aria-label="Feedback" maxlength="2000"></textarea><button id="send" type="button" aria-label="Invia">↑</button></div><input class="hp" id="fbh" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="ov" id="ok" role="status"></p>
+  <h2 class="ov fbt">Feedback</h2><input class="ov fbe" id="fbm" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="La tua email" aria-label="La tua email" required><div class="fb ov"><textarea id="fbt" placeholder="Che cosa posso cambiare?" aria-label="Feedback" maxlength="2000"></textarea><button id="send" type="button" aria-label="Invia">↑</button></div><input class="hp" id="fbh" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="ov" id="ok" role="status"></p>
   <canvas id="cv" width="592" height="996"></canvas>
   <svg class="ar" viewBox="0 0 1456 819"><g font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="30" font-weight="900"><text x="885" y="96" fill="none" stroke="#14101c" stroke-width="7" stroke-linejoin="round">Disegna!</text><text x="885" y="96" fill="#fff">Disegna!</text></g><path d="M1008 98C1055 104 1055 172 942 183M955 171L941 183L954 196" fill="none" stroke="#14101c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M1008 98C1055 104 1055 172 942 183M955 171L941 183L954 196" fill="none" stroke="#ffb3d9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <div class="ov" id="tl"><button class="ic on" id="pen" type="button" style="left:56px" aria-label="Penna"><img src="${IMG.pen}" alt=""></button><button class="ic" id="era" type="button" style="left:157px" aria-label="Gomma"><img src="${IMG.eraser}" alt=""></button><input id="psz" type="range" min="1" max="12" value="3" style="left:56px" aria-label="Spessore penna"><input id="esz" type="range" min="5" max="40" value="15" style="left:157px" aria-label="Spessore gomma">${PEN_COLORS.map((color, i) => `<button class="c ${i ? "" : "on"}" type="button" data-c="${color}" style="left:${32 + i * 56.3}px;background:${color}" aria-label="Colore ${i + 1}"></button>`).join("")}</div></div>`;
@@ -1177,7 +1218,7 @@ function renderNotebookScene(pin) {
       }),
   );
 
-  // Invio del feedback: email (facoltativa) + messaggio + eventuale disegno → /api/feedback → email ad Amir
+  // Invio del feedback: email (obbligatoria) + messaggio + eventuale disegno → /api/feedback → email ad Amir
   const feedbackText = qs("#fbt");
   const feedbackEmail = qs("#fbm");
   const statusEl = qs("#ok");
@@ -1197,14 +1238,19 @@ function renderNotebookScene(pin) {
     if (sending) return;
     const message = feedbackText.value.trim();
     const email = feedbackEmail.value.trim();
+    if (!email) {
+      showStatus("Inserisci la tua email.", true);
+      feedbackEmail.focus();
+      return;
+    }
+    if (!feedbackEmail.checkValidity()) {
+      showStatus("L'email non sembra valida.", true);
+      feedbackEmail.focus();
+      return;
+    }
     if (!message) {
       showStatus("Scrivi un messaggio prima di inviare.", true);
       feedbackText.focus();
-      return;
-    }
-    if (email && !feedbackEmail.checkValidity()) {
-      showStatus("L'email non sembra valida.", true);
-      feedbackEmail.focus();
       return;
     }
     sending = true;

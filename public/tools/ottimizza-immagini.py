@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Prepara le copertine per il sito (si lancia dalla cartella principale, quella con index.html).
+"""Prepara le copertine per il sito (si lancia dalla radice del repository).
 
     pip install pillow
     python tools/ottimizza-immagini.py              # crea le miniature in <cartella>/thumbs/
     python tools/ottimizza-immagini.py --max 1200   # in più rimpicciolisce gli originali più grandi di 1200 px
 
 I NOMI DEI FILE NON CAMBIANO, quindi il database resta valido.
-Dopo aver creato le miniature metti  USE_THUMBS = true  in js/main.js.
+Dopo aver creato le miniature metti  USE_THUMBS = true  in public/js/main.js.
 Con --max gli originali vengono sovrascritti: tieni una copia di sicurezza.
 """
 import argparse
@@ -15,7 +15,9 @@ import sys
 
 from PIL import Image, ImageOps
 
-CARTELLE = ["img_libri", "img_album", "img_disegni"]
+# le cartelle stanno in public/ (se esiste), altrimenti accanto a index.html
+BASE = "public" if os.path.exists(os.path.join("public", "index.html")) else "."
+CARTELLE = [os.path.join(BASE, c) for c in ["img_libri", "img_album", "img_disegni"]]
 ESTENSIONI = {".jpg", ".jpeg", ".png", ".webp"}
 
 
@@ -61,9 +63,9 @@ def main():
             print(f"{destinazione}: {os.path.getsize(destinazione) // 1024} KB")
             fatti += 1
     if not fatti:
-        print("Nessuna immagine trovata: metti le copertine in img_libri, img_album o img_disegni.")
+        print("Nessuna immagine trovata: metti le copertine in public/img_libri, public/img_album o public/img_disegni.")
         sys.exit(1)
-    print(f"\nFatto: {fatti} immagini. Ora metti USE_THUMBS = true in js/main.js.")
+    print(f"\nFatto: {fatti} immagini. Ora metti USE_THUMBS = true in public/js/main.js.")
 
 
 if __name__ == "__main__":
